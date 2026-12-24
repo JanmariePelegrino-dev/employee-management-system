@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Box, Button, Field, Heading, IconButton, Input, Stack, Text } from '@chakra-ui/react'
 import { LuEye, LuEyeOff } from 'react-icons/lu'
 import { useNavigate } from 'react-router-dom'
+import { supabaseRest } from '@/utils/supabaseRest'
 
 type LoginValues = { email: string; password: string }
 
@@ -15,18 +16,35 @@ export default function LoginForm() {
     const [values, setValues] = useState<LoginValues>({ email: '', password: '' })
     const [showPassword, setShowPassword] = useState(false)
     const [error, setError] = useState('')
+    const [loading, setLoading] = useState(false)
 
     const handleChange = (name: keyof LoginValues, value: string) => {
         if (error) setError('')
         setValues((prev) => ({ ...prev, [name]: value }))
     }
 
-    const handleSubmit = (e: FormEvent) => {
+    const handleSubmit = async (e: FormEvent) => {
         e.preventDefault()
         if (!values.email.trim() || !values.password) {
             setError('Please enter your email and password.')
             return
         }
+
+        type EmsUser = { id: string; email: string; full_name: string; is_admin: boolean }
+
+        setLoading(true)
+        const encodedEmail = encodeURIComponent(values.email.trim().toLowerCase())
+        const res = await supabaseRest<EmsUser[]>(
+            `ems-users?email=eq.${encodedEmail}&select=id,email,full_name,is_admin`
+        )
+        setLoading(false)
+
+        if (!res.ok || !res.data || res.data.length === 0) {
+            setError('Invalid email or user not found.')
+            return
+        }
+
+        localStorage.setItem('ems_user', JSON.stringify(res.data[0]))
         navigate('/dashboard')
     }
 
@@ -60,7 +78,7 @@ export default function LoginForm() {
 
                 {error && <Text fontSize='0.8125rem' color='fg.error'>{error}</Text>}
 
-                <Button type='submit' w='100%' h='2.75rem' fontSize='0.9375rem' fontWeight='500'>
+                <Button type='submit' loading={loading} w='100%' h='2.75rem' fontSize='0.9375rem' fontWeight='500'>
                     Sign in
                 </Button>
             </Stack>
