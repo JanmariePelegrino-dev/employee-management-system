@@ -6,10 +6,22 @@ import EmployeeTable from '@/components/Employees/EmployeeTable'
 import { useEmployees } from '@/hooks/useEmployees'
 import type { Employee, EmployeeFormValues } from '@/types/employee'
 
+function getIsAdmin(): boolean {
+    try {
+        const raw = localStorage.getItem('ems_user')
+        if (!raw) return false
+        const parsed = JSON.parse(raw)
+        return Boolean(parsed?.is_admin)
+    } catch {
+        return false
+    }
+}
+
 export default function Employees() {
     const { employees, addEmployee, updateEmployee, deleteEmployee } = useEmployees()
     const [dialogOpen, setDialogOpen] = useState(false)
     const [selected, setSelected] = useState<Employee | null>(null)
+    const isAdmin = getIsAdmin()
 
     const handleAddClick = () => {
         setSelected(null)
@@ -30,10 +42,17 @@ export default function Employees() {
         <Stack w='100%' gap='1.25rem'>
             <HStack justify='space-between' align='center' flexWrap='wrap' gap='0.75rem'>
                 <Heading fontSize={{ base: '1.25rem', md: '1.5rem' }} fontWeight='600'>Employees</Heading>
-                <Button size={{ base: 'xs', md: 'sm' }} onClick={handleAddClick}><LuPlus /> Add Employee</Button>
+                {isAdmin && (
+                    <Button size={{ base: 'xs', md: 'sm' }} onClick={handleAddClick}><LuPlus /> Add Employee</Button>
+                )}
             </HStack>
 
-            <EmployeeTable employees={employees} onEdit={handleEditClick} onDelete={deleteEmployee} />
+            <EmployeeTable
+                employees={employees}
+                isAdmin={isAdmin}
+                onEdit={handleEditClick}
+                onDelete={deleteEmployee}
+            />
 
             {dialogOpen && <EmployeeFormDialog key={selected?.id ?? 'new'} open={dialogOpen} employee={selected} onClose={() => setDialogOpen(false)} onSubmit={handleSubmit} />}
         </Stack>
